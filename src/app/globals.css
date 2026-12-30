@@ -1,0 +1,212 @@
+@import "tailwindcss" source(none);
+@source "../*.{ts,tsx}";
+@source "../*/*.{ts,tsx}";
+@source "../*/*/*.{ts,tsx}";
+@source "../*/*/*/*.{ts,tsx}";
+@source "../*/*/*/*/*.{ts,tsx}";
+
+@theme inline {
+  --font-sans: var(--font-jakarta), "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), "Newsreader", Georgia, Cambria, serif;
+}
+
+@layer base {
+  html {
+    background-color: #faf9f6;
+    color: #18181b;
+  }
+
+  body {
+    overflow-x: hidden;
+  }
+
+  button:not(:disabled),
+  a {
+    cursor: pointer;
+  }
+}
+
+/* Editorial Markdown Typography */
+.lumina-prose {
+  color: #27272a;
+  font-size: 0.96rem;
+  line-height: 1.72;
+}
+
+.lumina-prose h2 {
+  font-family: var(--font-serif);
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #18181b;
+  margin-top: 2rem;
+  margin-bottom: 0.75rem;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+
+.lumina-prose h2:first-child {
+  margin-top: 0;
+}
+
+.lumina-prose h3 {
+  font-family: var(--font-sans);
+  font-size: 1.08rem;
+  font-weight: 650;
+  color: #18181b;
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.lumina-prose p {
+  margin-bottom: 1rem;
+}
+
+.lumina-prose ul,
+.lumina-prose ol {
+  margin-bottom: 1rem;
+  padding-left: 1.4rem;
+}
+
+.lumina-prose ul {
+  list-style-type: disc;
+}
+
+.lumina-prose ol {
+  list-style-type: decimal;
+}
+
+.lumina-prose li {
+  margin-bottom: 0.35rem;
+}
+
+.lumina-prose strong {
+  color: #18181b;
+  font-weight: 600;
+}
+
+.lumina-prose blockquote {
+  border-left: 3px solid #d97706;
+  background: #fffbeb;
+  padding: 0.85rem 1.1rem;
+  margin: 1.25rem 0;
+  border-radius: 0 0.75rem 0.75rem 0;
+  color: #451a03;
+  font-size: 0.93rem;
+}
+
+.lumina-prose blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+.lumina-prose code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.86em;
+  background: #f4f4f5;
+  color: #3730a3;
+  padding: 0.15rem 0.4rem;
+  border-radius: 0.35rem;
+}
+
+.lumina-prose pre {
+  background: #18181b;
+  color: #f4f4f5;
+  padding: 1rem 1.15rem;
+  border-radius: 0.85rem;
+  overflow-x: auto;
+  margin: 1.25rem 0;
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+
+.lumina-prose pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  font-size: inherit;
+}
+
+.lumina-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.25rem 0;
+  font-size: 0.9rem;
+  border: 1px solid #e4e4e7;
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+
+.lumina-prose th,
+.lumina-prose td {
+  text-align: left;
+  padding: 0.65rem 0.85rem;
+  border-bottom: 1px solid #e4e4e7;
+}
+
+.lumina-prose th {
+  background: #f4f4f5;
+  font-weight: 600;
+  color: #18181b;
+}
+
+.lumina-prose tr:last-child td {
+  border-bottom: none;
+}
+
+.lumina-prose hr {
+  border: none;
+  border-top: 1px solid #e4e4e7;
+  margin: 1.75rem 0;
+}
+
+/* Compact tutor markdown */
+.tutor-prose {
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.tutor-prose p {
+  margin-bottom: 0.6rem;
+}
+
+.tutor-prose p:last-child {
+  margin-bottom: 0;
+}
+
+.tutor-prose ul,
+.tutor-prose ol {
+  margin: 0.45rem 0 0.6rem;
+  padding-left: 1.2rem;
+}
+
+.tutor-prose ul {
+  list-style-type: disc;
+}
+
+.tutor-prose ol {
+  list-style-type: decimal;
+}
+
+.tutor-prose code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.85em;
+  background: rgba(79, 70, 229, 0.08);
+  color: #3730a3;
+  padding: 0.1rem 0.3rem;
+  border-radius: 0.3rem;
+}
+
+.tutor-prose pre {
+  background: #18181b;
+  color: #f4f4f5;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.6rem;
+  overflow-x: auto;
+  margin: 0.6rem 0;
+  font-size: 0.8rem;
+}
+
+.tutor-prose pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
