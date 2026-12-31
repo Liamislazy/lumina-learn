@@ -873,6 +873,356 @@ export const distillRequestSchema = z.object({
   topicId: z.string().uuid().optional().nullable(),
 });
 
+// --- IMLC 2026 Competition Prep Schemas ---
+
+export const imlcoPillarSchema = z.enum([
+  "fundamentals",
+  "optimization_generalization",
+  "deep_learning",
+  "frontier_models",
+  "applications",
+  "trustworthy_ai",
+]);
+
+export const imlcoRoundSchema = z.enum([
+  "qualification",
+  "prefinal_paper",
+  "final_timed",
+  "derivation",
+]);
+
+export const imlcoProblemJsonSchema = {
+  type: "object",
+  properties: {
+    title: { type: "string" },
+    pillar: {
+      type: "string",
+      enum: [
+        "fundamentals",
+        "optimization_generalization",
+        "deep_learning",
+        "frontier_models",
+        "applications",
+        "trustworthy_ai",
+      ],
+    },
+    round_type: {
+      type: "string",
+      enum: ["qualification", "prefinal_paper", "final_timed", "derivation"],
+    },
+    difficulty: { type: "string", enum: ["beginner", "intermediate", "advanced"] },
+    estimated_minutes: { type: "integer" },
+    problem_markdown: {
+      type: "string",
+      description:
+        "Clear competition problem using Markdown and LaTeX math ($...$ inline, $$...$$ display) with 2-3 numbered sub-questions.",
+    },
+    hints: {
+      type: "array",
+      description: "Exactly 3 progressive hints from gentle nudge to near-solution step.",
+      items: { type: "string" },
+    },
+    key_concepts: {
+      type: "array",
+      description: "2 to 4 exact IMLC syllabus concept labels tested by this problem.",
+      items: { type: "string" },
+    },
+    reference_solution_markdown: {
+      type: "string",
+      description: "Step-by-step rigorous solution in Markdown + LaTeX math.",
+    },
+    common_traps: {
+      type: "array",
+      description: "2 to 3 subtle exam mistakes contestants frequently make.",
+      items: { type: "string" },
+    },
+  },
+  required: [
+    "title",
+    "pillar",
+    "round_type",
+    "difficulty",
+    "estimated_minutes",
+    "problem_markdown",
+    "hints",
+    "key_concepts",
+    "reference_solution_markdown",
+    "common_traps",
+  ],
+} as const;
+
+export const imlcoProblemZodSchema = z.object({
+  title: z.string().min(3).max(160),
+  pillar: imlcoPillarSchema,
+  round_type: imlcoRoundSchema,
+  difficulty: z.enum(["beginner", "intermediate", "advanced"]),
+  estimated_minutes: z.number().int().min(5).max(90),
+  problem_markdown: z.string().min(30).max(5000),
+  hints: z.array(z.string().min(4).max(500)).min(1).max(4),
+  key_concepts: z.array(z.string().min(2).max(100)).min(1).max(6),
+  reference_solution_markdown: z.string().min(30).max(6000),
+  common_traps: z.array(z.string().min(4).max(400)).max(5),
+});
+
+export type GeneratedImlcoProblem = z.infer<typeof imlcoProblemZodSchema>;
+
+export const imlcoGradeJsonSchema = {
+  type: "object",
+  properties: {
+    score: { type: "integer", description: "Exam score from 0 to 100." },
+    verdict: { type: "string", description: "1 crisp sentence summarizing overall quality." },
+    correct_steps: { type: "array", items: { type: "string" } },
+    mistake_steps: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          step: { type: "string" },
+          issue: { type: "string" },
+          correction: { type: "string" },
+        },
+        required: ["step", "issue", "correction"],
+      },
+    },
+    key_takeaway: { type: "string" },
+    concepts_to_review: { type: "array", items: { type: "string" } },
+  },
+  required: [
+    "score",
+    "verdict",
+    "correct_steps",
+    "mistake_steps",
+    "key_takeaway",
+    "concepts_to_review",
+  ],
+} as const;
+
+export const imlcoGradeZodSchema = z.object({
+  score: z.number().int().min(0).max(100),
+  verdict: z.string().min(4).max(400),
+  correct_steps: z.array(z.string().min(2).max(400)).max(8),
+  mistake_steps: z
+    .array(
+      z.object({
+        step: z.string().min(1).max(200),
+        issue: z.string().min(3).max(400),
+        correction: z.string().min(3).max(500),
+      })
+    )
+    .max(6),
+  key_takeaway: z.string().min(4).max(400),
+  concepts_to_review: z.array(z.string().min(2).max(100)).max(6),
+});
+
+export type ImlcoGradeResult = z.infer<typeof imlcoGradeZodSchema>;
+
+export const imlcoPaperJsonSchema = {
+  type: "object",
+  properties: {
+    paper_title: { type: "string" },
+    core_problem: { type: "string" },
+    key_method_markdown: {
+      type: "string",
+      description: "Markdown + LaTeX math breakdown of the proposed method and key equations.",
+    },
+    experimental_setup: {
+      type: "string",
+      description: "Datasets, baselines, metrics, ablations, and main quantitative findings.",
+    },
+    assumptions_and_failure_modes: {
+      type: "array",
+      items: { type: "string" },
+    },
+    syllabus_links: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          concept_label: { type: "string" },
+          relation: {
+            type: "string",
+            enum: ["prerequisite", "analogy", "contrast", "application", "related"],
+          },
+          explanation: { type: "string" },
+        },
+        required: ["concept_label", "relation", "explanation"],
+      },
+    },
+    exam_questions: {
+      type: "array",
+      description: "4 to 5 realistic IMLC Pre-Final supervised exam questions.",
+      items: {
+        type: "object",
+        properties: {
+          question: { type: "string" },
+          expected_key_points: { type: "array", items: { type: "string" } },
+          model_answer: { type: "string" },
+        },
+        required: ["question", "expected_key_points", "model_answer"],
+      },
+    },
+  },
+  required: [
+    "paper_title",
+    "core_problem",
+    "key_method_markdown",
+    "experimental_setup",
+    "assumptions_and_failure_modes",
+    "syllabus_links",
+    "exam_questions",
+  ],
+} as const;
+
+export const imlcoPaperZodSchema = z.object({
+  paper_title: z.string().min(3).max(200),
+  core_problem: z.string().min(10).max(1000),
+  key_method_markdown: z.string().min(20).max(5000),
+  experimental_setup: z.string().min(10).max(2000),
+  assumptions_and_failure_modes: z.array(z.string().min(5).max(400)).max(6),
+  syllabus_links: z
+    .array(
+      z.object({
+        concept_label: z.string().min(2).max(120),
+        relation: z.enum([
+          "prerequisite",
+          "analogy",
+          "contrast",
+          "application",
+          "related",
+        ]),
+        explanation: z.string().min(5).max(400),
+      })
+    )
+    .max(6),
+  exam_questions: z
+    .array(
+      z.object({
+        question: z.string().min(5).max(600),
+        expected_key_points: z.array(z.string().min(2).max(300)).max(6),
+        model_answer: z.string().min(10).max(2000),
+      })
+    )
+    .min(1)
+    .max(6),
+});
+
+export type ImlcoPaperBreakdown = z.infer<typeof imlcoPaperZodSchema>;
+
+export const imlcoProblemRequestSchema = z.object({
+  pillar: imlcoPillarSchema,
+  roundType: imlcoRoundSchema.default("qualification"),
+  difficulty: z.enum(["beginner", "intermediate", "advanced"]).default("intermediate"),
+});
+
+export const imlcoGradeRequestSchema = z.object({
+  pillar: z.union([imlcoPillarSchema, z.enum(["research_paper", "mixed"])]),
+  roundType: imlcoRoundSchema,
+  problemTitle: z.string().trim().min(2).max(200),
+  problemMarkdown: z.string().min(10).max(8000),
+  referenceSolution: z.string().min(10).max(8000),
+  userAnswer: z
+    .string()
+    .trim()
+    .min(5, "Write your attempt or derivation before grading.")
+    .max(8000),
+  timeSpentSeconds: z.number().int().min(0).max(36000).default(0),
+  relatedConcepts: z.array(z.string()).max(8).optional().default([]),
+});
+
+export const imlcoPaperRequestSchema = z.object({
+  title: z.string().trim().max(200).optional().default(""),
+  text: z
+    .string()
+    .trim()
+    .min(80, "Paste at least the abstract or key method section (80+ chars).")
+    .max(20000),
+  wireToGraph: z.boolean().optional().default(false),
+});
+
+export const imlcoOfflineAttemptSchema = z.object({
+  pillar: z.union([imlcoPillarSchema, z.enum(["research_paper", "mixed"])]),
+  roundType: imlcoRoundSchema,
+  problemTitle: z.string().trim().min(2).max(240),
+  problemMarkdown: z.string().min(2).max(8000),
+  userAnswer: z.string().max(12000).optional().default(""),
+  score: z.number().int().min(0).max(100),
+  mistakeSummary: z.string().max(1000).optional().default(""),
+  timeSpentSeconds: z.number().int().min(0).max(14400).optional().default(0),
+  relatedConcepts: z.array(z.string().max(160)).max(24).optional().default([]),
+  weakConcepts: z.array(z.string().max(160)).max(24).optional().default([]),
+});
+
+// --- Gemini Structured Output: Study Quest Boss Encounter ---
+
+export const questEncounterJsonSchema = {
+  type: "object",
+  properties: {
+    prompt: {
+      type: "string",
+      description:
+        "Crisp single recall/application question testing genuine understanding of the study topic (may use $...$ LaTeX if quantitative).",
+    },
+    options: {
+      type: "array",
+      description: "Exactly 4 plausible multiple-choice options.",
+      items: { type: "string" },
+      minItems: 4,
+      maxItems: 4,
+    },
+    correctIndex: {
+      type: "integer",
+      description: "0-based index of the correct option (0..3).",
+    },
+    explanation: {
+      type: "string",
+      description: "Warm 1-2 sentence explanation of why the correct option wins.",
+    },
+    conceptLabel: {
+      type: "string",
+      description: "Short 2-4 word concept label being tested.",
+    },
+  },
+  required: ["prompt", "options", "correctIndex", "explanation", "conceptLabel"],
+} as const;
+
+export const questEncounterZodSchema = z.object({
+  prompt: z.string().min(8).max(700),
+  options: z.tuple([
+    z.string().min(1).max(280),
+    z.string().min(1).max(280),
+    z.string().min(1).max(280),
+    z.string().min(1).max(280),
+  ]),
+  correctIndex: z.number().int().min(0).max(3),
+  explanation: z.string().min(5).max(500),
+  conceptLabel: z.string().min(2).max(80),
+});
+
+export type GeneratedQuestEncounter = z.infer<typeof questEncounterZodSchema>;
+
+export const questEncounterRequestSchema = z.object({
+  studyTopic: z.string().trim().min(2, "Enter a study topic first.").max(180),
+  difficulty: z.enum(["Novice", "Adept", "Master", "Legend"]).default("Novice"),
+  previousPrompts: z.array(z.string().max(400)).max(12).optional().default([]),
+});
+
+export const questSessionSaveSchema = z.object({
+  studyTopic: z.string().trim().min(1).max(200),
+  bossId: z.enum(["slime", "golem", "hydra", "dragon"]),
+  bossName: z.string().trim().min(1).max(120),
+  durationMinutes: z.number().int().min(0).max(600),
+  outcome: z.enum(["victory", "retreat", "defeat"]),
+  damageDealt: z.number().int().min(0).max(50000),
+  maxCombo: z.number().int().min(0).max(999),
+  encountersCleared: z.number().int().min(0).max(500),
+  parkedDistractions: z.array(z.string().max(300)).max(50).optional().default([]),
+  feynmanSpells: z.array(z.string().max(1000)).max(50).optional().default([]),
+});
+
+export const questRelicPurchaseSchema = z.object({
+  relicId: z.string().trim().min(1).max(80),
+});
+
 export const LEARNING_STYLE_LABELS: Record<
   LearningStyle,
   { label: string; description: string }

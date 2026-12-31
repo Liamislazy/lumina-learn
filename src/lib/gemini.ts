@@ -8,15 +8,27 @@ import {
   feynmanEvaluationZodSchema,
   graphConnectionsJsonSchema,
   graphConnectionsZodSchema,
+  imlcoGradeJsonSchema,
+  imlcoGradeZodSchema,
+  imlcoPaperJsonSchema,
+  imlcoPaperZodSchema,
+  imlcoProblemJsonSchema,
+  imlcoProblemZodSchema,
   lessonContentJsonSchema,
   lessonContentZodSchema,
+  questEncounterJsonSchema,
+  questEncounterZodSchema,
   roadmapJsonSchema,
   roadmapZodSchema,
   type DiscoveredConnection,
   type DistilledSource,
   type FeynmanEvaluation,
+  type GeneratedImlcoProblem,
   type GeneratedLessonContent,
+  type GeneratedQuestEncounter,
   type GeneratedRoadmap,
+  type ImlcoGradeResult,
+  type ImlcoPaperBreakdown,
   type LearningLevel,
   type LearningStyle,
   type SynthesizedBridge,
@@ -139,18 +151,18 @@ export async function generateLessonContent(params: {
 Target audience level: ${params.level}.
 Teaching style: ${STYLE_GUIDANCE[params.learningStyle]}
 
-Write content_markdown using clean, scannable GitHub-Flavored Markdown (do NOT repeat the lesson title as an H1). Structure it thoughtfully with:
+Write content_markdown using clean, scannable GitHub-Flavored Markdown (do NOT repeat the lesson title as an H1). Format every mathematical variable, equation, or formula cleanly in LaTeX using \`$...$\` inline or \`$$...$$\` display blocks. Structure it thoughtfully with:
 - A brief hook connecting to why this matters
 - Core mental model / intuition (clear explanations, analogies, and tables or ASCII diagrams when useful)
 - If genuinely relevant nodes exist in the learner's Knowledge Net, weave 1–2 crisp transfer-learning analogies connecting this lesson to what they already know so they learn faster
-- Concrete worked example(s) or real-world walkthrough
+- Concrete worked example(s) or real-world walkthrough (and when the course is quantitative, math, machine learning, or IMLC, include a **Step-by-Step Worked Derivation** with explicit intermediate algebraic steps!)
 - **Common Pitfall** blockquote highlighting a subtle mistake learners often make
 - **Try This** short 2-3 minute mini-exercise the learner can do immediately
 
 Keep prose crisp, accurate, warm, and genuinely illuminating (~600-1000 words). Use code blocks if the topic is technical/quantitative.
 Also produce:
-- 3-5 key_concepts
-- exactly 3 check_questions (each with 4 plausible options and a 0-based correctIndex)
+- 3-5 key_concepts (use \`$...$\` LaTeX cleanly for any math notation)
+- exactly 3 check_questions (each with 4 plausible options and a 0-based correctIndex; for quantitative/ML/IMLC topics test genuine intuition, edge cases, and common exam traps!)
 - 0-4 knowledge_bridges linking a new key_concept term to an exact existing_node_id from the learner's Knowledge Net (only include genuinely helpful, accurate connections—never fabricate IDs).`;
 
   const input = `Write the full lesson content for:
@@ -464,4 +476,167 @@ Never invent UUIDs. Keep summaries crystal clear (1-2 sentences).`;
   }
 
   return distillSourceZodSchema.parse(JSON.parse(text));
+}
+
+export async function generateImlcoProblem(params: {
+  pillar: string;
+  pillarTitle: string;
+  roundType: string;
+  difficulty: LearningLevel;
+  weakConcepts: string[];
+  apiKey?: string | null;
+}): Promise<GeneratedImlcoProblem> {
+  const client = createGeminiClient(params.apiKey);
+
+  const weakLine =
+    params.weakConcepts.length > 0
+      ? `Prioritize targeting these weak/low-mastery syllabus concepts: ${params.weakConcepts.join(", ")}.`
+      : "Pick high-yield concepts from this pillar.";
+
+  const systemInstruction = `You are an International Machine Learning Competition (IMLC 2026) problem author.
+Write an original, crisp, analytically rich competition problem—NOT trivial trivia.
+Focus on deriving formulas by hand, reading loss/evaluation curves, spotting hidden assumptions, computing exact parameter/complexity counts, or identifying model failure modes.
+Use clean Markdown and LaTeX math ($...$ inline, $$...$$ display). Provide exactly 3 progressive hints and a crystal-clear step-by-step reference solution.`;
+
+  const input = `Generate 1 IMLC problem:
+Pillar ID: ${params.pillar} (${params.pillarTitle})
+Round format: ${params.roundType}
+Difficulty: ${params.difficulty}
+${weakLine}`;
+
+  const interaction = await client.interactions.create({
+    model: GEMINI_MODEL,
+    system_instruction: systemInstruction,
+    input,
+    response_format: {
+      type: "text",
+      mime_type: "application/json",
+      schema: imlcoProblemJsonSchema as unknown as Record<string, unknown>,
+    },
+    store: false,
+  });
+
+  const text = interaction.output_text;
+  if (!text) {
+    throw new Error("Gemini returned an empty IMLC problem.");
+  }
+
+  return imlcoProblemZodSchema.parse(JSON.parse(text));
+}
+
+export async function gradeImlcoSolution(params: {
+  problemMarkdown: string;
+  referenceSolution: string;
+  userAnswer: string;
+  apiKey?: string | null;
+}): Promise<ImlcoGradeResult> {
+  const client = createGeminiClient(params.apiKey);
+
+  const systemInstruction = `You are an IMLC 2026 exam grader.
+Grade the contestant's derivation/reasoning fairly against the reference solution:
+- Accept equivalent correct mathematical approaches.
+- Pinpoint the EXACT step where any sign error, missing assumption, or conceptual gap occurred (mistake_steps).
+- Give a concrete correction for each mistake and a concise key_takeaway for their Mistake Journal.
+- List short syllabus concept labels in concepts_to_review so Lumina can schedule targeted spaced repetition.`;
+
+  const input = `Problem:\n${params.problemMarkdown}\n\nReference Solution:\n${params.referenceSolution}\n\nContestant's Answer:\n${params.userAnswer}`;
+
+  const interaction = await client.interactions.create({
+    model: GEMINI_MODEL,
+    system_instruction: systemInstruction,
+    input,
+    response_format: {
+      type: "text",
+      mime_type: "application/json",
+      schema: imlcoGradeJsonSchema as unknown as Record<string, unknown>,
+    },
+    store: false,
+  });
+
+  const text = interaction.output_text;
+  if (!text) {
+    throw new Error("Gemini returned an empty grading response.");
+  }
+
+  return imlcoGradeZodSchema.parse(JSON.parse(text));
+}
+
+export async function analyzeImlcoPaper(params: {
+  title?: string;
+  paperText: string;
+  syllabusLabels: string[];
+  apiKey?: string | null;
+}): Promise<ImlcoPaperBreakdown> {
+  const client = createGeminiClient(params.apiKey);
+
+  const systemInstruction = `You are an IMLC 2026 Pre-Final Round coach preparing a contestant for a supervised exam based on a recent machine learning research paper.
+Extract:
+- core_problem: what limitation prior work had
+- key_method_markdown: clear method + key equations (Markdown + LaTeX math)
+- experimental_setup: baselines, metrics, ablations, main results
+- assumptions_and_failure_modes: 3–5 subtle weaknesses or unstated assumptions examiners love to ask about
+- syllabus_links: connect the paper's ideas to exact IMLC syllabus concept labels from the provided list
+- exam_questions: 4–5 challenging supervised-exam questions (with expected_key_points and model_answer).`;
+
+  const input = `${params.title?.trim() ? `Paper Title: ${params.title.trim()}\n\n` : ""}Official IMLC Syllabus Labels: ${params.syllabusLabels.join(", ")}\n\nPaper Excerpt:\n${params.paperText.slice(0, 18000)}`;
+
+  const interaction = await client.interactions.create({
+    model: GEMINI_MODEL,
+    system_instruction: systemInstruction,
+    input,
+    response_format: {
+      type: "text",
+      mime_type: "application/json",
+      schema: imlcoPaperJsonSchema as unknown as Record<string, unknown>,
+    },
+    store: false,
+  });
+
+  const text = interaction.output_text;
+  if (!text) {
+    throw new Error("Gemini returned an empty paper analysis.");
+  }
+
+  return imlcoPaperZodSchema.parse(JSON.parse(text));
+}
+
+export async function generateQuestEncounter(params: {
+  studyTopic: string;
+  difficulty: "Novice" | "Adept" | "Master" | "Legend";
+  previousPrompts?: string[];
+  apiKey?: string | null;
+}): Promise<GeneratedQuestEncounter> {
+  const client = createGeminiClient(params.apiKey);
+
+  const systemInstruction = `You are a dungeon master for Study Quest, a playful RPG focus game.
+Craft 1 crisp, energizing multiple-choice boss attack question on the player's current study topic.
+Difficulty tier: ${params.difficulty}.
+Format any math concisely with inline $...$ LaTeX.
+Make all 4 options plausible and short, and avoid repeating any previously asked prompts.`;
+
+  const priorBlock =
+    params.previousPrompts && params.previousPrompts.length > 0
+      ? `\n\nDo NOT repeat these recent questions:\n- ${params.previousPrompts.slice(-6).join("\n- ")}`
+      : "";
+
+  const input = `Current study topic: ${params.studyTopic}${priorBlock}`;
+
+  const interaction = await client.interactions.create({
+    model: GEMINI_MODEL,
+    system_instruction: systemInstruction,
+    input,
+    response_format: {
+      type: "text",
+      mime_type: "application/json",
+      schema: questEncounterJsonSchema as unknown as Record<string, unknown>,
+    },
+    store: false,
+  });
+
+  const text = interaction.output_text;
+  if (!text) {
+    throw new Error("Gemini returned an empty encounter response.");
+  }
+
+  return questEncounterZodSchema.parse(JSON.parse(text));
 }

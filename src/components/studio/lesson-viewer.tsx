@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -29,6 +31,7 @@ import {
 } from "@/types/learning";
 import { FeynmanCheck } from "./feynman-check";
 import { LessonNotes } from "./lesson-notes";
+import { InlineMathText } from "@/components/inline-math";
 
 interface LessonViewerProps {
   lesson: Lesson | null;
@@ -44,6 +47,7 @@ interface LessonViewerProps {
   onToggleComplete: () => void;
   onNavigateLesson: (lessonId: string) => void;
   onAskTutorAnalogy?: (bridge: LessonBridgeView) => void;
+  onAskTutorQuestion?: (prompt: string) => void;
   onNotesSaved?: (lessonId: string, notes: string) => void;
 }
 
@@ -61,6 +65,7 @@ export function LessonViewer({
   onToggleComplete,
   onNavigateLesson,
   onAskTutorAnalogy,
+  onAskTutorQuestion,
   onNotesSaved,
 }: LessonViewerProps) {
   const [conceptsOpen, setConceptsOpen] = useState(true);
@@ -223,7 +228,10 @@ export function LessonViewer({
         {!loading && lesson.content_markdown && (
           <>
             <article className="lumina-prose">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+              <ReactMarkdown
+                remarkPlugins={[remarkGfm, remarkMath]}
+                rehypePlugins={[rehypeKatex]}
+              >
                 {lesson.content_markdown}
               </ReactMarkdown>
             </article>
@@ -343,10 +351,10 @@ export function LessonViewer({
                         className="rounded-xl border border-[#E4E4E7] bg-white p-3.5"
                       >
                         <div className="text-sm font-semibold text-indigo-700">
-                          {kc.term}
+                          <InlineMathText text={kc.term} />
                         </div>
                         <p className="mt-1 text-xs leading-relaxed text-[#52525B]">
-                          {kc.explanation}
+                          <InlineMathText text={kc.explanation} />
                         </p>
                       </div>
                     ))}
@@ -358,13 +366,54 @@ export function LessonViewer({
             {/* Quick Check Quiz */}
             {checkQuestions.length > 0 && (
               <section className="mt-8 rounded-2xl border border-[#E4E4E7] bg-white p-5 shadow-xs sm:p-6">
-                <div className="mb-4">
-                  <h2 className="font-serif text-xl font-semibold text-[#18181B]">
-                    Quick Check
-                  </h2>
-                  <p className="mt-0.5 text-xs text-[#52525B]">
-                    Test your understanding before moving to the next lesson.
-                  </p>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-serif text-xl font-semibold text-[#18181B]">
+                      Quick Check
+                    </h2>
+                    <p className="mt-0.5 text-xs text-[#52525B]">
+                      Test your understanding before moving to the next lesson.
+                    </p>
+                  </div>
+                  {(() => {
+                    let answered = 0;
+                    let correct = 0;
+                    checkQuestions.forEach((cq, idx) => {
+                      const pick = selectedAnswers[`${lesson.id}-${idx}`];
+                      if (pick !== undefined) {
+                        answered++;
+                        if (pick === cq.correctIndex) correct++;
+                      }
+                    });
+                    if (answered === 0) return null;
+                    const allRight =
+                      answered === checkQuestions.length &&
+                      correct === checkQuestions.length;
+                    return (
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                            allRight
+                              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                              : "border-indigo-200 bg-indigo-50 text-indigo-800"
+                          }`}
+                        >
+                          {correct} / {checkQuestions.length} correct
+                        </span>
+                        {allRight && !isCompleted && (
+                          <button
+                            type="button"
+                            disabled={updatingStatus}
+                            onClick={onToggleComplete}
+                            className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Mark Complete
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="space-y-6">
@@ -380,7 +429,7 @@ export function LessonViewer({
                         className="rounded-xl border border-[#E4E4E7] bg-[#FAF9F6] p-4"
                       >
                         <p className="text-sm font-semibold text-[#18181B]">
-                          {qIdx + 1}. {q.question}
+                          {qIdx + 1}. <InlineMathText text={q.question} />
                         </p>
 
                         <div className="mt-3 space-y-2">
@@ -415,7 +464,9 @@ export function LessonViewer({
                                 }
                                 className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left text-xs font-medium transition ${optionClass}`}
                               >
-                                <span>{opt}</span>
+                                <span>
+                                  <InlineMathText text={opt} />
+                                </span>
                                 {hasAnswered && correctChoice && (
                                   <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
                                 )}
@@ -429,16 +480,32 @@ export function LessonViewer({
 
                         {hasAnswered && (
                           <div
-                            className={`mt-3 rounded-lg px-3 py-2 text-xs leading-relaxed ${
+                            className={`mt-3 space-y-2 rounded-lg px-3 py-2 text-xs leading-relaxed ${
                               isRight
                                 ? "bg-emerald-100/70 text-emerald-900"
                                 : "bg-amber-100/70 text-amber-950"
                             }`}
                           >
-                            <span className="font-semibold">
-                              {isRight ? "Spot on! " : "Not quite — "}
-                            </span>
-                            {q.explanation}
+                            <div>
+                              <span className="font-semibold">
+                                {isRight ? "Spot on! " : "Not quite — "}
+                              </span>
+                              <InlineMathText text={q.explanation} />
+                            </div>
+                            {!isRight && onAskTutorQuestion && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onAskTutorQuestion(
+                                    `I missed this Quick Check question on "${lesson.title}": "${q.question}" — I picked "${q.options[picked]}" instead of "${q.options[q.correctIndex]}". Can you explain why the right answer works and clear up my misconception?`
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 rounded-lg bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-amber-900 ring-1 ring-amber-300 hover:bg-white"
+                              >
+                                <Zap className="h-3 w-3" />
+                                Ask Tutor why
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>

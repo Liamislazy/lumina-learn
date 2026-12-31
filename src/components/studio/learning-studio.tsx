@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, Menu, MessageSquareText, X } from "lucide-react";
+import { BookOpen, Box, Crown, Menu, MessageSquareText, Trophy, X } from "lucide-react";
 import type {
   Lesson,
   LessonBridgeView,
@@ -9,7 +9,16 @@ import type {
   Topic,
   TutorMessage,
 } from "@/types/learning";
+import type { ImlcoAttempt } from "@/lib/imlco-syllabus";
 import { getAiRequestHeaders } from "@/lib/client-key";
+import {
+  ImlcoClient,
+  type ImlcoConceptStatus,
+} from "@/components/imlco/imlco-client";
+import { CaroKannLab } from "@/components/chess/caro-kann-lab";
+import { ChessOpeningLab } from "@/components/chess/chess-opening-lab";
+import { QUEENS_GAMBIT_LINES } from "@/lib/queens-gambit-lines";
+import { RubikLab } from "@/components/rubik/rubik-lab";
 import { RoadmapSidebar } from "./roadmap-sidebar";
 import { LessonViewer } from "./lesson-viewer";
 import { TutorPanel } from "./tutor-panel";
@@ -20,6 +29,13 @@ interface LearningStudioProps {
   initialLessonId: string | null;
   initialMessagesByLesson: Record<string, TutorMessage[]>;
   initialBridgesByLesson?: Record<string, LessonBridgeView[]>;
+  imlcoCourseData?: {
+    conceptStatus: Record<string, ImlcoConceptStatus>;
+    attempts: ImlcoAttempt[];
+  } | null;
+  chessLabVariant?: "caro-kann" | "queens-gambit" | null;
+  hasRubikLab?: boolean;
+  initialView?: "lessons" | "lab";
 }
 
 export function LearningStudio({
@@ -28,7 +44,16 @@ export function LearningStudio({
   initialLessonId,
   initialMessagesByLesson,
   initialBridgesByLesson = {},
+  imlcoCourseData = null,
+  chessLabVariant = null,
+  hasRubikLab = false,
+  initialView = "lessons",
 }: LearningStudioProps) {
+  const hasCourseLab =
+    Boolean(imlcoCourseData) || Boolean(chessLabVariant) || hasRubikLab;
+  const [courseView, setCourseView] = useState<"lessons" | "lab">(
+    hasCourseLab && initialView === "lab" ? "lab" : "lessons"
+  );
   const [modules, setModules] = useState<ModuleWithLessons[]>(initialModules);
   const [activeLessonId, setActiveLessonId] = useState<string | null>(
     initialLessonId
@@ -188,10 +213,131 @@ export function LearningStudio({
     setMobileTutorOpen(true);
   }, []);
 
+  const handleAskTutorQuestion = useCallback((prompt: string) => {
+    setQueuedPrompt({ id: Date.now(), text: prompt });
+    setMobileTutorOpen(true);
+  }, []);
+
+  function handleSwitchView(nextView: "lessons" | "lab") {
+    setCourseView(nextView);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (nextView === "lab") {
+        url.searchParams.set("view", "lab");
+      } else {
+        url.searchParams.delete("view");
+      }
+      window.history.replaceState({}, "", url.toString());
+    }
+  }
+
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col overflow-hidden bg-white">
-      {/* Mobile Sub-toolbar */}
-      <div className="flex items-center justify-between border-b border-[#E4E4E7] bg-[#FAF9F6] px-4 py-2 lg:hidden">
+      {/* Official / Curated Course Mode Bar */}
+      {hasCourseLab && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E4E7] bg-[#FAF9F6] px-4 py-2 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2">
+            {imlcoCourseData ? (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                <Trophy className="h-3 w-3" />
+                Official Competition Course
+              </span>
+            ) : hasRubikLab ? (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800">
+                <Box className="h-3 w-3" />
+                Speedcubing Course
+              </span>
+            ) : (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                <Crown className="h-3 w-3" />
+                Interactive Chess Course
+              </span>
+            )}
+            <span className="hidden truncate text-xs font-semibold text-[#18181B] sm:inline">
+              {topic.title}
+            </span>
+          </div>
+
+          <div className="inline-flex rounded-xl border border-[#E4E4E7] bg-white p-0.5 shadow-2xs">
+            <button
+              type="button"
+              onClick={() => handleSwitchView("lessons")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                courseView === "lessons"
+                  ? "bg-indigo-600 text-white shadow-xs"
+                  : "text-[#52525B] hover:text-[#18181B]"
+              }`}
+            >
+              <BookOpen className="h-3.5 w-3.5" />
+              <span>Lessons &amp; Tutor</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSwitchView("lab")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                courseView === "lab"
+                  ? imlcoCourseData
+                    ? "bg-amber-500 text-[#18181B] shadow-xs"
+                    : hasRubikLab
+                    ? "bg-sky-700 text-white shadow-xs"
+                    : "bg-emerald-700 text-white shadow-xs"
+                  : "text-[#52525B] hover:text-[#18181B]"
+              }`}
+            >
+              {imlcoCourseData ? (
+                <Trophy className="h-3.5 w-3.5" />
+              ) : hasRubikLab ? (
+                <Box className="h-3.5 w-3.5" />
+              ) : (
+                <Crown className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {imlcoCourseData
+                  ? "Course Labs & Exam Sim"
+                  : hasRubikLab
+                  ? "3×3 Cube Lab & Timer"
+                  : "Interactive Chessboard & Drills"}
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {courseView === "lab" && imlcoCourseData ? (
+        <div className="flex-1 overflow-y-auto bg-[#FAF9F6]">
+          <ImlcoClient
+            embedded
+            initialTopicId={topic.id}
+            initialConceptStatus={imlcoCourseData.conceptStatus}
+            initialAttempts={imlcoCourseData.attempts}
+            onJumpToLesson={(lessonId) => {
+              handleSelectLesson(lessonId);
+              handleSwitchView("lessons");
+            }}
+          />
+        </div>
+      ) : courseView === "lab" && chessLabVariant === "caro-kann" ? (
+        <div className="flex-1 overflow-y-auto bg-[#FAF9F6]">
+          <CaroKannLab />
+        </div>
+      ) : courseView === "lab" && chessLabVariant === "queens-gambit" ? (
+        <div className="flex-1 overflow-y-auto bg-[#FAF9F6]">
+          <ChessOpeningLab
+            badgeLabel="Interactive Queen's Gambit Board · 0 AI tokens"
+            headline="Explore & Drill All 8 Core Lines as White"
+            description="Step through move-by-move master commentary, or switch to Drill Mode and play White's exact Queen's Gambit moves on the board."
+            playerSide="w"
+            lines={QUEENS_GAMBIT_LINES}
+          />
+        </div>
+      ) : courseView === "lab" && hasRubikLab ? (
+        <div className="flex-1 overflow-y-auto bg-[#FAF9F6]">
+          <RubikLab />
+        </div>
+      ) : (
+        <>
+          {/* Mobile Sub-toolbar */}
+          <div className="flex items-center justify-between border-b border-[#E4E4E7] bg-[#FAF9F6] px-4 py-2 lg:hidden">
         <button
           type="button"
           onClick={() => setMobileRoadmapOpen(true)}
@@ -262,6 +408,7 @@ export function LearningStudio({
           onToggleComplete={handleToggleComplete}
           onNavigateLesson={handleSelectLesson}
           onAskTutorAnalogy={handleAskTutorAnalogy}
+          onAskTutorQuestion={handleAskTutorQuestion}
           onNotesSaved={(lessonId, notes) => {
             setModules((prev) =>
               prev.map((mod) => ({
@@ -354,6 +501,8 @@ export function LearningStudio({
             />
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

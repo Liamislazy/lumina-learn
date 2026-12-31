@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
 import {
   Loader2,
   MessageSquareText,
@@ -277,7 +279,10 @@ export function TutorPanel({
                 {msg.role === "assistant" ? (
                   msg.content ? (
                     <div className="tutor-prose">
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                      <ReactMarkdown
+                        remarkPlugins={[remarkGfm, remarkMath]}
+                        rehypePlugins={[rehypeKatex]}
+                      >
                         {msg.content}
                       </ReactMarkdown>
                     </div>

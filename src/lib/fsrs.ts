@@ -80,7 +80,10 @@ export function computeNextReview(
 ): ReviewOutcome {
   const prevS = Math.max(0.25, Number(state.stability_days) || 1.0);
   const prevD = Math.max(0.05, Math.min(1.0, Number(state.difficulty) || 0.3));
-  const prevMastery = Math.max(0, Math.min(1, Number(state.mastery) || 0.3));
+  const rawMastery = Number(state.mastery);
+  const prevMastery = Number.isFinite(rawMastery)
+    ? Math.max(0, Math.min(1, rawMastery))
+    : 0;
   const prevCount = Math.max(0, Number(state.review_count) || 0);
   const r = computeRetrievability(prevS, state.last_reviewed_at, now.getTime());
 

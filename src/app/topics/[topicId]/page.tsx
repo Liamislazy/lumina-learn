@@ -1,8 +1,22 @@
 import { notFound } from "next/navigation";
 import { createClient, OWNER_USER_ID } from "@/lib/supabase/server";
-import { getLessonBridges } from "@/lib/knowledge-graph";
+import {
+  countDueNodes,
+  getLessonBridges,
+  loadEnrichedGraph,
+  normalizeConceptLabel,
+} from "@/lib/knowledge-graph";
+import {
+  IMLCO_PILLARS,
+  IMLCO_TOPIC_TITLE,
+  type ImlcoAttempt,
+} from "@/lib/imlco-syllabus";
+import { CARO_KANN_TOPIC_TITLE } from "@/lib/caro-kann-course";
+import { QUEENS_GAMBIT_TOPIC_TITLE } from "@/lib/queens-gambit-course";
+import { RUBIK_TOPIC_TITLE } from "@/lib/rubik-course";
 import { NavBar } from "@/components/nav-bar";
 import { LearningStudio } from "@/components/studio/learning-studio";
+import type { ImlcoConceptStatus } from "@/components/imlco/imlco-client";
 import type {
   Lesson,
   LessonBridgeView,
@@ -18,45 +32,52 @@ export default async function TopicStudioPage({
   searchParams,
 }: {
   params: Promise<{ topicId: string }>;
-  searchParams: Promise<{ lesson?: string }>;
+  searchParams: Promise<{ lesson?: string; view?: string }>;
 }) {
   const { topicId } = await params;
   const query = await searchParams;
   const supabase = await createClient();
   const userId = OWNER_USER_ID;
 
-  const [{ data: profile }, { data: topic }, { data: modules }, { data: lessons }, { data: messages }] =
-    await Promise.all([
-      supabase
-        .from("profiles")
-        .select("display_name, streak_days")
-        .eq("id", userId)
-        .maybeSingle(),
-      supabase
-        .from("topics")
-        .select("*")
-        .eq("id", topicId)
-        .eq("user_id", userId)
-        .maybeSingle(),
-      supabase
-        .from("modules")
-        .select("*")
-        .eq("topic_id", topicId)
-        .eq("user_id", userId)
-        .order("position", { ascending: true }),
-      supabase
-        .from("lessons")
-        .select("*")
-        .eq("topic_id", topicId)
-        .eq("user_id", userId)
-        .order("position", { ascending: true }),
-      supabase
-        .from("tutor_messages")
-        .select("*")
-        .eq("topic_id", topicId)
-        .eq("user_id", userId)
-        .order("created_at", { ascending: true }),
-    ]);
+  const [
+    { data: profile },
+    { data: topic },
+    { data: modules },
+    { data: lessons },
+    { data: messages },
+    graph,
+  ] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("display_name, streak_days")
+      .eq("id", userId)
+      .maybeSingle(),
+    supabase
+      .from("topics")
+      .select("*")
+      .eq("id", topicId)
+      .eq("user_id", userId)
+      .maybeSingle(),
+    supabase
+      .from("modules")
+      .select("*")
+      .eq("topic_id", topicId)
+      .eq("user_id", userId)
+      .order("position", { ascending: true }),
+    supabase
+      .from("lessons")
+      .select("*")
+      .eq("topic_id", topicId)
+      .eq("user_id", userId)
+      .order("position", { ascending: true }),
+    supabase
+      .from("tutor_messages")
+      .select("*")
+      .eq("topic_id", topicId)
+      .eq("user_id", userId)
+      .order("created_at", { ascending: true }),
+    loadEnrichedGraph(supabase, userId),
+  ]);
 
   if (!topic) {
     notFound();
@@ -109,12 +130,54 @@ export default async function TopicStudioPage({
     }
   }
 
+  let imlcoCourseData: {
+    conceptStatus: Record<string, ImlcoConceptStatus>;
+    attempts: ImlcoAttempt[];
+  } | null = null;
+
+  if (topic.title === IMLCO_TOPIC_TITLE) {
+    const { data: attempts } = await supabase
+      .from("imlco_attempts")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(40);
+
+    const nodeByNorm = new Map(graph.nodes.map((n) => [n.normalized_label, n]));
+    const lessonByNorm = new Map(
+      flatLessons.map((l) => [normalizeConceptLabel(l.title), l.id])
+    );
+
+    const conceptStatus: Record<string, ImlcoConceptStatus> = {};
+    for (const pillar of IMLCO_PILLARS) {
+      for (const concept of pillar.concepts) {
+        const norm = normalizeConceptLabel(concept.label);
+        const node = nodeByNorm.get(norm);
+        const lessonId = lessonByNorm.get(norm) ?? node?.lesson_id ?? null;
+        conceptStatus[concept.label] = {
+          nodeId: node?.id ?? null,
+          lessonId,
+          mastery: node ? Number(node.mastery) : 0,
+          seeded: Boolean(node),
+        };
+      }
+    }
+
+    imlcoCourseData = {
+      conceptStatus,
+      attempts: (attempts ?? []) as ImlcoAttempt[],
+    };
+  }
+
+  const dueReviewCount = countDueNodes(graph.nodes);
+
   return (
     <div className="flex min-h-screen flex-col bg-[#FAF9F6]">
       <NavBar
         displayName={profile?.display_name}
         streakDays={profile?.streak_days ?? 0}
         activePath="studio"
+        dueReviewCount={dueReviewCount}
       />
       <LearningStudio
         topic={topic as Topic}
@@ -122,6 +185,16 @@ export default async function TopicStudioPage({
         initialLessonId={initialLesson?.id ?? null}
         initialMessagesByLesson={messagesByLesson}
         initialBridgesByLesson={bridgesByLesson}
+        imlcoCourseData={imlcoCourseData}
+        chessLabVariant={
+          topic.title === CARO_KANN_TOPIC_TITLE
+            ? "caro-kann"
+            : topic.title === QUEENS_GAMBIT_TOPIC_TITLE
+            ? "queens-gambit"
+            : null
+        }
+        hasRubikLab={topic.title === RUBIK_TOPIC_TITLE}
+        initialView={query.view === "lab" ? "lab" : "lessons"}
       />
     </div>
   );

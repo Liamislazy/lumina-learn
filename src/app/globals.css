@@ -210,3 +210,10 @@
   color: inherit;
   padding: 0;
 }
+
+/* Keep wide display equations scrollable on narrow screens */
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
+}
