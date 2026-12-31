@@ -31,7 +31,13 @@ import {
 } from "@/types/learning";
 import { FeynmanCheck } from "./feynman-check";
 import { LessonNotes } from "./lesson-notes";
+import { LessonBonusTask } from "./lesson-bonus-task";
 import { InlineMathText } from "@/components/inline-math";
+import type {
+  DiagnosticAttemptRecord,
+  DiagnosticBenchmark,
+  WorkbenchProjectRecord,
+} from "@/lib/workbench-catalog";
 
 interface LessonViewerProps {
   lesson: Lesson | null;
@@ -49,6 +55,14 @@ interface LessonViewerProps {
   onAskTutorAnalogy?: (bridge: LessonBridgeView) => void;
   onAskTutorQuestion?: (prompt: string) => void;
   onNotesSaved?: (lessonId: string, notes: string) => void;
+  topicTitle?: string;
+  lessonIndex?: number;
+  bonusProject?: WorkbenchProjectRecord | null;
+  courseBenchmarks?: DiagnosticBenchmark[];
+  bonusAttempts?: DiagnosticAttemptRecord[];
+  onBonusProjectSaved?: (project: WorkbenchProjectRecord) => void;
+  onBonusAttemptSaved?: (attempt: DiagnosticAttemptRecord) => void;
+  onOpenAllBonusTasks?: () => void;
 }
 
 export function LessonViewer({
@@ -67,6 +81,14 @@ export function LessonViewer({
   onAskTutorAnalogy,
   onAskTutorQuestion,
   onNotesSaved,
+  topicTitle = "",
+  lessonIndex = 0,
+  bonusProject = null,
+  courseBenchmarks = [],
+  bonusAttempts = [],
+  onBonusProjectSaved,
+  onBonusAttemptSaved,
+  onOpenAllBonusTasks,
 }: LessonViewerProps) {
   const [conceptsOpen, setConceptsOpen] = useState(true);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
@@ -530,6 +552,23 @@ export function LessonViewer({
               initialNotes={lesson.personal_notes ?? ""}
               onSaved={(nextNotes) => onNotesSaved?.(lesson.id, nextNotes)}
             />
+
+            {/* Inline Bonus Task (Optional mini-project or theory check) */}
+            {onBonusProjectSaved && onBonusAttemptSaved && (
+              <LessonBonusTask
+                key={`bonus-${lesson.id}`}
+                topicId={lesson.topic_id}
+                topicTitle={topicTitle}
+                lesson={lesson}
+                lessonIndex={lessonIndex}
+                existingProject={bonusProject}
+                courseBenchmarks={courseBenchmarks}
+                attempts={bonusAttempts}
+                onProjectSaved={onBonusProjectSaved}
+                onAttemptSaved={onBonusAttemptSaved}
+                onOpenAllBonusTasks={onOpenAllBonusTasks}
+              />
+            )}
           </>
         )}
 

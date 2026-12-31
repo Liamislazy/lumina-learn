@@ -14,6 +14,12 @@ import {
 import { CARO_KANN_TOPIC_TITLE } from "@/lib/caro-kann-course";
 import { QUEENS_GAMBIT_TOPIC_TITLE } from "@/lib/queens-gambit-course";
 import { RUBIK_TOPIC_TITLE } from "@/lib/rubik-course";
+import {
+  getCourseBenchmarks,
+  type DiagnosticAttemptRecord,
+  type WorkbenchDeliverable,
+  type WorkbenchProjectRecord,
+} from "@/lib/workbench-catalog";
 import { NavBar } from "@/components/nav-bar";
 import { LearningStudio } from "@/components/studio/learning-studio";
 import type { ImlcoConceptStatus } from "@/components/imlco/imlco-client";
@@ -45,6 +51,8 @@ export default async function TopicStudioPage({
     { data: modules },
     { data: lessons },
     { data: messages },
+    { data: bonusProjectRows },
+    { data: bonusAttemptRows },
     graph,
   ] = await Promise.all([
     supabase
@@ -76,6 +84,16 @@ export default async function TopicStudioPage({
       .eq("topic_id", topicId)
       .eq("user_id", userId)
       .order("created_at", { ascending: true }),
+    supabase
+      .from("workbench_projects")
+      .select("*")
+      .eq("user_id", userId)
+      .order("updated_at", { ascending: false }),
+    supabase
+      .from("diagnostic_attempts")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false }),
     loadEnrichedGraph(supabase, userId),
   ]);
 
@@ -171,6 +189,48 @@ export default async function TopicStudioPage({
 
   const dueReviewCount = countDueNodes(graph.nodes);
 
+  const topicLower = topic.title.toLowerCase();
+  const initialBonusProjects: WorkbenchProjectRecord[] = (bonusProjectRows ?? [])
+    .filter(
+      (p) =>
+        p.topic_id === topic.id ||
+        String(p.topic_title ?? "").toLowerCase() === topicLower
+    )
+    .map((p) => ({
+      ...(p as WorkbenchProjectRecord),
+      deliverables: Array.isArray(p.deliverables)
+        ? (p.deliverables as WorkbenchDeliverable[])
+        : [],
+    }));
+
+  const initialBonusAttempts: DiagnosticAttemptRecord[] = (bonusAttemptRows ?? [])
+    .filter(
+      (a) =>
+        a.topic_id === topic.id ||
+        String(a.topic_title ?? "").toLowerCase() === topicLower
+    )
+    .map((a) => ({
+      ...(a as DiagnosticAttemptRecord),
+      weak_concepts: Array.isArray(a.weak_concepts)
+        ? (a.weak_concepts as string[])
+        : [],
+    }));
+
+  const courseBenchmarks = getCourseBenchmarks(
+    { id: topic.id, title: topic.title },
+    flatLessons.map((l) => ({
+      title: l.title,
+      check_questions: l.check_questions,
+    }))
+  );
+
+  const initialView: "lessons" | "lab" | "bonus" =
+    query.view === "lab"
+      ? "lab"
+      : query.view === "bonus"
+      ? "bonus"
+      : "lessons";
+
   return (
     <div className="flex min-h-screen flex-col bg-[#FAF9F6]">
       <NavBar
@@ -194,7 +254,10 @@ export default async function TopicStudioPage({
             : null
         }
         hasRubikLab={topic.title === RUBIK_TOPIC_TITLE}
-        initialView={query.view === "lab" ? "lab" : "lessons"}
+        initialBonusProjects={initialBonusProjects}
+        initialBonusAttempts={initialBonusAttempts}
+        courseBenchmarks={courseBenchmarks}
+        initialView={initialView}
       />
     </div>
   );

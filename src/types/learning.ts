@@ -1152,76 +1152,161 @@ export const imlcoOfflineAttemptSchema = z.object({
   weakConcepts: z.array(z.string().max(160)).max(24).optional().default([]),
 });
 
-// --- Gemini Structured Output: Study Quest Boss Encounter ---
+// --- Workbench: Mini-Projects & Diagnostic Benchmarks ---
 
-export const questEncounterJsonSchema = {
+export const workbenchDeliverableSchema = z.object({
+  text: z.string().trim().min(1).max(300),
+  done: z.boolean().default(false),
+});
+
+export const workbenchProjectCreateSchema = z.object({
+  topicId: z.string().uuid().nullable().optional(),
+  topicTitle: z.string().trim().min(1).max(180),
+  templateKey: z.string().trim().max(120).nullable().optional(),
+  title: z.string().trim().min(2, "Enter a project title.").max(180),
+  brief: z.string().trim().min(4, "Add a concise project brief.").max(1200),
+  deliverables: z.array(workbenchDeliverableSchema).min(1).max(12),
+});
+
+export const workbenchProjectUpdateSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string().trim().min(2).max(180).optional(),
+  brief: z.string().trim().min(4).max(1200).optional(),
+  deliverables: z.array(workbenchDeliverableSchema).min(1).max(12).optional(),
+  status: z.enum(["in_progress", "shipped"]).optional(),
+  artifactUrl: z.string().trim().max(500).optional(),
+  artifactNotes: z.string().max(4000).optional(),
+});
+
+export const diagnosticAttemptSaveSchema = z.object({
+  topicId: z.string().uuid().nullable().optional(),
+  topicTitle: z.string().trim().min(1).max(180),
+  benchmarkKey: z.string().trim().min(1).max(140),
+  benchmarkTitle: z.string().trim().min(1).max(200),
+  score: z.number().int().min(0).max(50),
+  total: z.number().int().min(1).max(50),
+  durationSeconds: z.number().int().min(0).max(14400).default(0),
+  weakConcepts: z.array(z.string().max(160)).max(24).optional().default([]),
+  passedConcepts: z.array(z.string().max(160)).max(24).optional().default([]),
+});
+
+export const workbenchGenerateRequestSchema = z.object({
+  mode: z.enum(["project", "benchmark"]),
+  topicTitle: z.string().trim().min(2, "Choose a topic first.").max(180),
+  context: z.string().trim().max(1500).optional().default(""),
+});
+
+export const generatedMiniProjectJsonSchema = {
   type: "object",
   properties: {
-    prompt: {
+    title: {
       type: "string",
-      description:
-        "Crisp single recall/application question testing genuine understanding of the study topic (may use $...$ LaTeX if quantitative).",
+      description: "Concise, concrete deliverable title (4-9 words).",
     },
-    options: {
-      type: "array",
-      description: "Exactly 4 plausible multiple-choice options.",
-      items: { type: "string" },
-      minItems: 4,
-      maxItems: 4,
+    brief: {
+      type: "string",
+      description: "2-3 sentence scoped brief describing what the learner will build or produce today.",
     },
-    correctIndex: {
+    estimatedMinutes: {
       type: "integer",
-      description: "0-based index of the correct option (0..3).",
+      description: "Realistic time box between 20 and 90 minutes.",
     },
-    explanation: {
-      type: "string",
-      description: "Warm 1-2 sentence explanation of why the correct option wins.",
+    deliverables: {
+      type: "array",
+      description: "3 to 5 specific, verifiable checklist items proving completion.",
+      items: { type: "string" },
+      minItems: 3,
+      maxItems: 5,
     },
-    conceptLabel: {
+    successCriteria: {
       type: "string",
-      description: "Short 2-4 word concept label being tested.",
+      description: "One sentence stating what a finished artifact looks like.",
     },
   },
-  required: ["prompt", "options", "correctIndex", "explanation", "conceptLabel"],
+  required: ["title", "brief", "estimatedMinutes", "deliverables", "successCriteria"],
 } as const;
 
-export const questEncounterZodSchema = z.object({
-  prompt: z.string().min(8).max(700),
-  options: z.tuple([
-    z.string().min(1).max(280),
-    z.string().min(1).max(280),
-    z.string().min(1).max(280),
-    z.string().min(1).max(280),
-  ]),
-  correctIndex: z.number().int().min(0).max(3),
-  explanation: z.string().min(5).max(500),
-  conceptLabel: z.string().min(2).max(80),
+export const generatedMiniProjectZodSchema = z.object({
+  title: z.string().min(3).max(160),
+  brief: z.string().min(10).max(900),
+  estimatedMinutes: z.number().int().min(15).max(120),
+  deliverables: z.array(z.string().min(3).max(260)).min(3).max(5),
+  successCriteria: z.string().min(5).max(360),
 });
 
-export type GeneratedQuestEncounter = z.infer<typeof questEncounterZodSchema>;
+export type GeneratedMiniProject = z.infer<typeof generatedMiniProjectZodSchema>;
 
-export const questEncounterRequestSchema = z.object({
-  studyTopic: z.string().trim().min(2, "Enter a study topic first.").max(180),
-  difficulty: z.enum(["Novice", "Adept", "Master", "Legend"]).default("Novice"),
-  previousPrompts: z.array(z.string().max(400)).max(12).optional().default([]),
+export const generatedBenchmarkJsonSchema = {
+  type: "object",
+  properties: {
+    title: {
+      type: "string",
+      description: "Crisp diagnostic benchmark title.",
+    },
+    subtitle: {
+      type: "string",
+      description: "One-line focus summary of what this test measures.",
+    },
+    questions: {
+      type: "array",
+      description: "Exactly 5 rigorous multiple-choice diagnostic questions.",
+      minItems: 5,
+      maxItems: 5,
+      items: {
+        type: "object",
+        properties: {
+          prompt: {
+            type: "string",
+            description: "Sharp conceptual or quantitative test question (use inline $...$ LaTeX when helpful).",
+          },
+          options: {
+            type: "array",
+            items: { type: "string" },
+            minItems: 4,
+            maxItems: 4,
+          },
+          correctIndex: {
+            type: "integer",
+            description: "0-based index of the correct option (0..3).",
+          },
+          explanation: {
+            type: "string",
+            description: "Clear 1-3 sentence technical explanation of why the correct option holds.",
+          },
+          conceptLabel: {
+            type: "string",
+            description: "Short 2-5 word concept tag.",
+          },
+        },
+        required: ["prompt", "options", "correctIndex", "explanation", "conceptLabel"],
+      },
+    },
+  },
+  required: ["title", "subtitle", "questions"],
+} as const;
+
+export const generatedBenchmarkZodSchema = z.object({
+  title: z.string().min(4).max(160),
+  subtitle: z.string().min(4).max(260),
+  questions: z
+    .array(
+      z.object({
+        prompt: z.string().min(8).max(700),
+        options: z.tuple([
+          z.string().min(1).max(280),
+          z.string().min(1).max(280),
+          z.string().min(1).max(280),
+          z.string().min(1).max(280),
+        ]),
+        correctIndex: z.number().int().min(0).max(3),
+        explanation: z.string().min(5).max(600),
+        conceptLabel: z.string().min(2).max(100),
+      })
+    )
+    .length(5),
 });
 
-export const questSessionSaveSchema = z.object({
-  studyTopic: z.string().trim().min(1).max(200),
-  bossId: z.enum(["slime", "golem", "hydra", "dragon"]),
-  bossName: z.string().trim().min(1).max(120),
-  durationMinutes: z.number().int().min(0).max(600),
-  outcome: z.enum(["victory", "retreat", "defeat"]),
-  damageDealt: z.number().int().min(0).max(50000),
-  maxCombo: z.number().int().min(0).max(999),
-  encountersCleared: z.number().int().min(0).max(500),
-  parkedDistractions: z.array(z.string().max(300)).max(50).optional().default([]),
-  feynmanSpells: z.array(z.string().max(1000)).max(50).optional().default([]),
-});
-
-export const questRelicPurchaseSchema = z.object({
-  relicId: z.string().trim().min(1).max(80),
-});
+export type GeneratedBenchmark = z.infer<typeof generatedBenchmarkZodSchema>;
 
 export const LEARNING_STYLE_LABELS: Record<
   LearningStyle,

@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { Flame, Layers, Network, Settings, Sparkles, Swords } from "lucide-react";
+import { Flame, Layers, Network, Settings, Sparkles } from "lucide-react";
 
 interface NavBarProps {
   displayName?: string | null;
   streakDays?: number;
-  activePath?: "dashboard" | "graph" | "review" | "quest" | "settings" | "studio";
+  activePath?: "dashboard" | "graph" | "review" | "settings" | "studio";
   dueReviewCount?: number;
 }
 
@@ -71,17 +71,6 @@ export function NavBar({
               )}
             </Link>
             <Link
-              href="/quest"
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-                activePath === "quest"
-                  ? "bg-white text-violet-800 shadow-xs ring-1 ring-violet-200"
-                  : "text-[#52525B] hover:bg-zinc-200/50 hover:text-[#18181B]"
-              }`}
-            >
-              <Swords className="h-3.5 w-3.5" />
-              <span>Study Quest</span>
-            </Link>
-            <Link
               href="/settings"
               className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
                 activePath === "settings"
@@ -122,14 +111,6 @@ export function NavBar({
             {dueReviewCount > 0 && (
               <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-[#FAF9F6]" />
             )}
-          </Link>
-
-          <Link
-            href="/quest"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E4E4E7] bg-white text-[#52525B] transition hover:border-violet-300 hover:text-violet-700 sm:hidden"
-            aria-label="Study Quest"
-          >
-            <Swords className="h-4 w-4" />
           </Link>
 
           <Link

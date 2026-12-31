@@ -16,7 +16,6 @@ import {
   Loader2,
   Network,
   Sparkles,
-  Swords,
   Trash2,
   Trophy,
 } from "lucide-react";
@@ -252,14 +251,6 @@ export function DashboardClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 text-xs font-medium text-[#52525B]">
-          <Link
-            href="/quest"
-            className="inline-flex items-center gap-1.5 rounded-full border border-violet-200 bg-violet-50/80 px-3 py-1 text-violet-700 transition hover:border-violet-300 hover:bg-violet-100"
-          >
-            <Swords className="h-3.5 w-3.5" />
-            <span>Study Quest</span>
-          </Link>
-
           <Link
             href="/graph"
             className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50/80 px-3 py-1 text-indigo-700 transition hover:border-indigo-300 hover:bg-indigo-100"

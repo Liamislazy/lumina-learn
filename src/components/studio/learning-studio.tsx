@@ -1,7 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, Box, Crown, Menu, MessageSquareText, Trophy, X } from "lucide-react";
+import {
+  BookOpen,
+  Box,
+  ClipboardList,
+  Crown,
+  Menu,
+  MessageSquareText,
+  Trophy,
+  X,
+} from "lucide-react";
 import type {
   Lesson,
   LessonBridgeView,
@@ -10,6 +19,11 @@ import type {
   TutorMessage,
 } from "@/types/learning";
 import type { ImlcoAttempt } from "@/lib/imlco-syllabus";
+import type {
+  DiagnosticAttemptRecord,
+  DiagnosticBenchmark,
+  WorkbenchProjectRecord,
+} from "@/lib/workbench-catalog";
 import { getAiRequestHeaders } from "@/lib/client-key";
 import {
   ImlcoClient,
@@ -19,6 +33,7 @@ import { CaroKannLab } from "@/components/chess/caro-kann-lab";
 import { ChessOpeningLab } from "@/components/chess/chess-opening-lab";
 import { QUEENS_GAMBIT_LINES } from "@/lib/queens-gambit-lines";
 import { RubikLab } from "@/components/rubik/rubik-lab";
+import { CourseBonusTasks } from "./course-bonus-tasks";
 import { RoadmapSidebar } from "./roadmap-sidebar";
 import { LessonViewer } from "./lesson-viewer";
 import { TutorPanel } from "./tutor-panel";
@@ -35,7 +50,10 @@ interface LearningStudioProps {
   } | null;
   chessLabVariant?: "caro-kann" | "queens-gambit" | null;
   hasRubikLab?: boolean;
-  initialView?: "lessons" | "lab";
+  initialBonusProjects?: WorkbenchProjectRecord[];
+  initialBonusAttempts?: DiagnosticAttemptRecord[];
+  courseBenchmarks?: DiagnosticBenchmark[];
+  initialView?: "lessons" | "lab" | "bonus";
 }
 
 export function LearningStudio({
@@ -47,13 +65,20 @@ export function LearningStudio({
   imlcoCourseData = null,
   chessLabVariant = null,
   hasRubikLab = false,
+  initialBonusProjects = [],
+  initialBonusAttempts = [],
+  courseBenchmarks = [],
   initialView = "lessons",
 }: LearningStudioProps) {
   const hasCourseLab =
     Boolean(imlcoCourseData) || Boolean(chessLabVariant) || hasRubikLab;
-  const [courseView, setCourseView] = useState<"lessons" | "lab">(
-    hasCourseLab && initialView === "lab" ? "lab" : "lessons"
+  const [courseView, setCourseView] = useState<"lessons" | "lab" | "bonus">(
+    initialView === "lab" && !hasCourseLab ? "lessons" : initialView
   );
+  const [bonusProjects, setBonusProjects] =
+    useState<WorkbenchProjectRecord[]>(initialBonusProjects);
+  const [bonusAttempts, setBonusAttempts] =
+    useState<DiagnosticAttemptRecord[]>(initialBonusAttempts);
   const [modules, setModules] = useState<ModuleWithLessons[]>(initialModules);
   const [activeLessonId, setActiveLessonId] = useState<string | null>(
     initialLessonId
@@ -218,12 +243,41 @@ export function LearningStudio({
     setMobileTutorOpen(true);
   }, []);
 
-  function handleSwitchView(nextView: "lessons" | "lab") {
+  const completedBonusCount = useMemo(
+    () => bonusProjects.filter((p) => p.status === "shipped").length,
+    [bonusProjects]
+  );
+
+  const activeLessonBonusProject = useMemo(() => {
+    if (!activeLesson) return null;
+    const key = `lesson-${activeLesson.id}`;
+    return bonusProjects.find((p) => p.template_key === key) ?? null;
+  }, [activeLesson, bonusProjects]);
+
+  const handleUpsertBonusProject = useCallback((project: WorkbenchProjectRecord) => {
+    setBonusProjects((prev) => {
+      const idx = prev.findIndex((p) => p.id === project.id);
+      if (idx >= 0) {
+        return prev.map((p) => (p.id === project.id ? project : p));
+      }
+      return [project, ...prev];
+    });
+  }, []);
+
+  const handleDeleteBonusProject = useCallback((id: string) => {
+    setBonusProjects((prev) => prev.filter((p) => p.id !== id));
+  }, []);
+
+  const handleAddBonusAttempt = useCallback((attempt: DiagnosticAttemptRecord) => {
+    setBonusAttempts((prev) => [attempt, ...prev]);
+  }, []);
+
+  function handleSwitchView(nextView: "lessons" | "lab" | "bonus") {
     setCourseView(nextView);
     if (typeof window !== "undefined") {
       const url = new URL(window.location.href);
-      if (nextView === "lab") {
-        url.searchParams.set("view", "lab");
+      if (nextView === "lab" || nextView === "bonus") {
+        url.searchParams.set("view", nextView);
       } else {
         url.searchParams.delete("view");
       }
@@ -233,48 +287,53 @@ export function LearningStudio({
 
   return (
     <div className="flex h-[calc(100vh-4rem)] flex-col overflow-hidden bg-white">
-      {/* Official / Curated Course Mode Bar */}
-      {hasCourseLab && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E4E7] bg-[#FAF9F6] px-4 py-2 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2">
-            {imlcoCourseData ? (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
-                <Trophy className="h-3 w-3" />
-                Official Competition Course
-              </span>
-            ) : hasRubikLab ? (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800">
-                <Box className="h-3 w-3" />
-                Speedcubing Course
-              </span>
-            ) : (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-                <Crown className="h-3 w-3" />
-                Interactive Chess Course
-              </span>
-            )}
-            <span className="hidden truncate text-xs font-semibold text-[#18181B] sm:inline">
-              {topic.title}
+      {/* Course Mode Bar (shown for every course so Bonus Tasks stay integrated) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E4E4E7] bg-[#FAF9F6] px-4 py-2 sm:px-6">
+        <div className="flex min-w-0 items-center gap-2">
+          {imlcoCourseData ? (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+              <Trophy className="h-3 w-3" />
+              Official Competition Course
             </span>
-          </div>
+          ) : hasRubikLab ? (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800">
+              <Box className="h-3 w-3" />
+              Speedcubing Course
+            </span>
+          ) : chessLabVariant ? (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+              <Crown className="h-3 w-3" />
+              Interactive Chess Course
+            </span>
+          ) : (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#E4E4E7] bg-white px-2.5 py-0.5 text-[11px] font-semibold text-[#52525B]">
+              <BookOpen className="h-3 w-3 text-indigo-600" />
+              Course Studio
+            </span>
+          )}
+          <span className="hidden truncate text-xs font-semibold text-[#18181B] sm:inline">
+            {topic.title}
+          </span>
+        </div>
 
-          <div className="inline-flex rounded-xl border border-[#E4E4E7] bg-white p-0.5 shadow-2xs">
-            <button
-              type="button"
-              onClick={() => handleSwitchView("lessons")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                courseView === "lessons"
-                  ? "bg-indigo-600 text-white shadow-xs"
-                  : "text-[#52525B] hover:text-[#18181B]"
-              }`}
-            >
-              <BookOpen className="h-3.5 w-3.5" />
-              <span>Lessons &amp; Tutor</span>
-            </button>
+        <div className="inline-flex shrink-0 rounded-xl border border-[#E4E4E7] bg-white p-0.5 shadow-2xs">
+          <button
+            type="button"
+            onClick={() => handleSwitchView("lessons")}
+            className={`inline-flex whitespace-nowrap items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              courseView === "lessons"
+                ? "bg-indigo-600 text-white shadow-xs"
+                : "text-[#52525B] hover:text-[#18181B]"
+            }`}
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            <span>Lessons &amp; Tutor</span>
+          </button>
+          {hasCourseLab && (
             <button
               type="button"
               onClick={() => handleSwitchView("lab")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              className={`inline-flex whitespace-nowrap items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                 courseView === "lab"
                   ? imlcoCourseData
                     ? "bg-amber-500 text-[#18181B] shadow-xs"
@@ -299,11 +358,48 @@ export function LearningStudio({
                   : "Interactive Chessboard & Drills"}
               </span>
             </button>
-          </div>
+          )}
+          <button
+            type="button"
+            onClick={() => handleSwitchView("bonus")}
+            className={`inline-flex whitespace-nowrap items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              courseView === "bonus"
+                ? "bg-[#18181B] text-white shadow-xs"
+                : "text-[#52525B] hover:text-[#18181B]"
+            }`}
+          >
+            <ClipboardList className="h-3.5 w-3.5" />
+            <span>Bonus Tasks</span>
+            {completedBonusCount > 0 && (
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                  courseView === "bonus"
+                    ? "bg-emerald-500 text-white"
+                    : "bg-emerald-100 text-emerald-800"
+                }`}
+              >
+                {completedBonusCount}
+              </span>
+            )}
+          </button>
         </div>
-      )}
+      </div>
 
-      {courseView === "lab" && imlcoCourseData ? (
+      {courseView === "bonus" ? (
+        <div className="flex-1 overflow-y-auto bg-[#FAF9F6]">
+          <CourseBonusTasks
+            topicId={topic.id}
+            topicTitle={topic.title}
+            projects={bonusProjects}
+            attempts={bonusAttempts}
+            benchmarks={courseBenchmarks}
+            onProjectCreated={handleUpsertBonusProject}
+            onProjectUpdated={handleUpsertBonusProject}
+            onProjectDeleted={handleDeleteBonusProject}
+            onAttemptSaved={handleAddBonusAttempt}
+          />
+        </div>
+      ) : courseView === "lab" && imlcoCourseData ? (
         <div className="flex-1 overflow-y-auto bg-[#FAF9F6]">
           <ImlcoClient
             embedded
@@ -419,6 +515,14 @@ export function LearningStudio({
               }))
             );
           }}
+          topicTitle={topic.title}
+          lessonIndex={Math.max(0, activeEntryIndex)}
+          bonusProject={activeLessonBonusProject}
+          courseBenchmarks={courseBenchmarks}
+          bonusAttempts={bonusAttempts}
+          onBonusProjectSaved={handleUpsertBonusProject}
+          onBonusAttemptSaved={handleAddBonusAttempt}
+          onOpenAllBonusTasks={() => handleSwitchView("bonus")}
         />
 
         {/* Right AI Tutor Panel (Desktop XL) */}

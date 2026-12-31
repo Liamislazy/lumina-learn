@@ -8,6 +8,10 @@ import {
   feynmanEvaluationZodSchema,
   graphConnectionsJsonSchema,
   graphConnectionsZodSchema,
+  generatedBenchmarkJsonSchema,
+  generatedBenchmarkZodSchema,
+  generatedMiniProjectJsonSchema,
+  generatedMiniProjectZodSchema,
   imlcoGradeJsonSchema,
   imlcoGradeZodSchema,
   imlcoPaperJsonSchema,
@@ -16,16 +20,15 @@ import {
   imlcoProblemZodSchema,
   lessonContentJsonSchema,
   lessonContentZodSchema,
-  questEncounterJsonSchema,
-  questEncounterZodSchema,
   roadmapJsonSchema,
   roadmapZodSchema,
   type DiscoveredConnection,
   type DistilledSource,
   type FeynmanEvaluation,
+  type GeneratedBenchmark,
   type GeneratedImlcoProblem,
   type GeneratedLessonContent,
-  type GeneratedQuestEncounter,
+  type GeneratedMiniProject,
   type GeneratedRoadmap,
   type ImlcoGradeResult,
   type ImlcoPaperBreakdown,
@@ -600,26 +603,17 @@ Extract:
   return imlcoPaperZodSchema.parse(JSON.parse(text));
 }
 
-export async function generateQuestEncounter(params: {
-  studyTopic: string;
-  difficulty: "Novice" | "Adept" | "Master" | "Legend";
-  previousPrompts?: string[];
+export async function generateMiniProject(params: {
+  topicTitle: string;
+  context?: string;
   apiKey?: string | null;
-}): Promise<GeneratedQuestEncounter> {
+}): Promise<GeneratedMiniProject> {
   const client = createGeminiClient(params.apiKey);
 
-  const systemInstruction = `You are a dungeon master for Study Quest, a playful RPG focus game.
-Craft 1 crisp, energizing multiple-choice boss attack question on the player's current study topic.
-Difficulty tier: ${params.difficulty}.
-Format any math concisely with inline $...$ LaTeX.
-Make all 4 options plausible and short, and avoid repeating any previously asked prompts.`;
+  const systemInstruction = `You design concise, concrete, real-world mini-projects for an independent adult learner.
+Avoid gimmicks, childish themes, or gamification. Focus on shipping a verifiable artifact in 20 to 60 minutes (e.g., a script, an ablation memo, an annotated game review, a worked derivation sheet, or a timed benchmark log).`;
 
-  const priorBlock =
-    params.previousPrompts && params.previousPrompts.length > 0
-      ? `\n\nDo NOT repeat these recent questions:\n- ${params.previousPrompts.slice(-6).join("\n- ")}`
-      : "";
-
-  const input = `Current study topic: ${params.studyTopic}${priorBlock}`;
+  const input = `Topic: ${params.topicTitle}${params.context?.trim() ? `\nAdditional focus: ${params.context.trim()}` : ""}`;
 
   const interaction = await client.interactions.create({
     model: GEMINI_MODEL,
@@ -628,15 +622,47 @@ Make all 4 options plausible and short, and avoid repeating any previously asked
     response_format: {
       type: "text",
       mime_type: "application/json",
-      schema: questEncounterJsonSchema as unknown as Record<string, unknown>,
+      schema: generatedMiniProjectJsonSchema as unknown as Record<string, unknown>,
     },
     store: false,
   });
 
   const text = interaction.output_text;
   if (!text) {
-    throw new Error("Gemini returned an empty encounter response.");
+    throw new Error("Gemini returned an empty mini-project brief.");
   }
 
-  return questEncounterZodSchema.parse(JSON.parse(text));
+  return generatedMiniProjectZodSchema.parse(JSON.parse(text));
+}
+
+export async function generateDiagnosticBenchmark(params: {
+  topicTitle: string;
+  context?: string;
+  apiKey?: string | null;
+}): Promise<GeneratedBenchmark> {
+  const client = createGeminiClient(params.apiKey);
+
+  const systemInstruction = `You write rigorous 5-question diagnostic theory benchmarks for an independent adult learner who wants honest feedback on whether they are improving.
+Use precise terminology, plausible distractors, and inline $...$ LaTeX for quantitative topics. Avoid trivia or playful framing.`;
+
+  const input = `Topic: ${params.topicTitle}${params.context?.trim() ? `\nAdditional focus: ${params.context.trim()}` : ""}`;
+
+  const interaction = await client.interactions.create({
+    model: GEMINI_MODEL,
+    system_instruction: systemInstruction,
+    input,
+    response_format: {
+      type: "text",
+      mime_type: "application/json",
+      schema: generatedBenchmarkJsonSchema as unknown as Record<string, unknown>,
+    },
+    store: false,
+  });
+
+  const text = interaction.output_text;
+  if (!text) {
+    throw new Error("Gemini returned an empty diagnostic benchmark.");
+  }
+
+  return generatedBenchmarkZodSchema.parse(JSON.parse(text));
 }
